@@ -4,6 +4,7 @@ import (
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/events"
 	"github.com/zijoziks/dzemo/internal/verify"
+	"github.com/zijoziks/dzemo/internal/welcome"
 
 	"github.com/zijoziks/dzemo/internal/info"
 	"github.com/zijoziks/dzemo/internal/logger"
@@ -12,16 +13,21 @@ import (
 var commands = []discord.ApplicationCommandCreate{
 	info.Command,
 	verify.Command,
+	welcome.Command,
 }
 
 type commandHandler func(event *events.ApplicationCommandInteractionCreate)
 
 type commandDispatcher struct {
-	verifyHandler commandHandler
+	verifyHandler  commandHandler
+	welcomeHandler commandHandler
 }
 
-func newCommandDispatcher(verifyHandler commandHandler) *commandDispatcher {
-	return &commandDispatcher{verifyHandler: verifyHandler}
+func newCommandDispatcher(verifyHandler, welcomeHandler commandHandler) *commandDispatcher {
+	return &commandDispatcher{
+		verifyHandler:  verifyHandler,
+		welcomeHandler: welcomeHandler,
+	}
 }
 
 func (d *commandDispatcher) Handle(event *events.ApplicationCommandInteractionCreate) {
@@ -34,5 +40,7 @@ func (d *commandDispatcher) Handle(event *events.ApplicationCommandInteractionCr
 		info.Handle(event)
 	case "verify":
 		d.verifyHandler(event)
+	case "welcome":
+		d.welcomeHandler(event)
 	}
 }

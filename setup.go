@@ -69,12 +69,15 @@ func loadToken() (string, error) {
 	return token, nil
 }
 
-func loadAppSettings() (appSettings, error) {
-	dir := os.Getenv("STATE_DIRECTORY")
-	if dir == "" {
-		dir = "."
+func stateDir() string {
+	if dir := os.Getenv("STATE_DIRECTORY"); dir != "" {
+		return dir
 	}
-	path := filepath.Join(dir, "config.json")
+	return "."
+}
+
+func loadAppSettings() (appSettings, error) {
+	path := filepath.Join(stateDir(), "config.json")
 
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -101,9 +104,15 @@ func loadAppSettings() (appSettings, error) {
 }
 
 func newClient(cfg Config) (*bot.Client, error) {
+	welcomeStore, err := welcome.NewStore(stateDir())
+	if err != nil {
+		return nil, err
+	}
 	verifyHandler := verify.NewHandler(cfg.memberRoleID)
-	welcomeListener := welcome.NewListener(cfg.welcomeChannelID)
-	dispatcher := newCommandDispatcher(verifyHandler)
+	welcomeHandler := welcome.NewCommandHandler(welcomeStore)
+	welcomeListener := welcome.NewListener(cfg.welcomeChannelID, welcomeStore)
+	welcomeModalHandler := welcome.NewModalHandler(welcomeStore)
+	dispatcher := newCommandDispatcher(verifyHandler, welcomeHandler)
 
 	return disgo.New(cfg.token,
 		bot.WithGatewayConfigOpts(
@@ -118,6 +127,7 @@ func newClient(cfg Config) (*bot.Client, error) {
 		}),
 		bot.WithEventListenerFunc(dispatcher.Handle),
 		bot.WithEventListenerFunc(welcomeListener),
+		bot.WithEventListenerFunc(welcomeModalHandler),
 		bot.WithLogger(logger.Logger),
 	)
 }
